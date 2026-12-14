@@ -1,0 +1,19 @@
+{
+  "name": "Book Reader",
+  "short_name": "Books",
+  "description": "My private EPUB & PDF reader with read-aloud, highlights and Google Drive sync",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f6f3",
+  "theme_color": "#3b2f63",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    { "action": "./", "accept": { "application/epub+zip": [".epub"], "application/pdf": [".pdf"] } }
+  ]
+}
