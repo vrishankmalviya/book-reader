@@ -135,7 +135,8 @@
   <div id="busy" class="hidden"><div class="spinner"></div><p id="busy-text"></p></div>
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/config.js"></script>
+  <!-- settings file: always the newest copy when online (the offline copy is used otherwise) -->
+  <script>document.write('<script src="js/config.js?v=' + Date.now() + '"><\/script>');</script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

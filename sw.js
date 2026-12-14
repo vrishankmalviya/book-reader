@@ -1,6 +1,6 @@
 // Service worker: makes the app open instantly and work offline.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = 'v7';
+const VERSION = 'v8';
 const CACHE = 'book-reader-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
@@ -12,7 +12,8 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' = get every file fresh from the website, not from the browser's 10-minute cache
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -27,8 +28,8 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.includes('/books/')) return;
   // Settings file (password code, Google Client ID): get the newest one when online
   if (url.pathname.endsWith('/js/config.js')) {
-    e.respondWith(fetch(e.request).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+    e.respondWith(fetch(e.request.url, { cache: 'no-store' }).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('js/config.js', copy)); }
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true })));
     return;
@@ -36,7 +37,8 @@ self.addEventListener('fetch', (e) => {
   // App files: serve from cache, refresh the cache in the background.
   e.respondWith(caches.open(CACHE).then(async (cache) => {
     const cached = await cache.match(e.request, { ignoreSearch: true });
-    const network = fetch(e.request).then((res) => {
+    // 'no-cache' = always ask the website if the file changed (cheap when it hasn't)
+    const network = fetch(e.request.url, { cache: 'no-cache' }).then((res) => {
       if (res.ok) cache.put(e.request, res.clone());
       return res;
     }).catch(() => cached || cache.match('index.html'));

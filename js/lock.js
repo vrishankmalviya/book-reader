@@ -37,6 +37,21 @@ async function checkPassword(password, stored) {
 
 const configuredHash = () => (window.BOOK_READER_CONFIG?.passwordHash || '').trim();
 
+// Read passwordHash straight from the website, skipping every cache, so a password you just
+// set (or changed) on GitHub works right away. Returns null when offline / not reachable.
+async function freshHash() {
+  if (!navigator.onLine) return null;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch('js/config.js?fresh=' + Date.now(), { cache: 'no-store', signal: ctrl.signal });
+    clearTimeout(t);
+    if (!res.ok) return null;
+    const m = (await res.text()).match(/passwordHash\s*:\s*['"]([^'"]*)['"]/);
+    return m ? m[1].trim() : '';
+  } catch { return null; }
+}
+
 function screen(html) {
   let el = document.getElementById('lock');
   if (!el) {
@@ -60,10 +75,18 @@ export function lockNow() {
 }
 
 // Resolves once the right password has been typed (or straight away if this device is remembered).
-export function requireUnlock() {
-  const stored = configuredHash();
+export async function requireUnlock() {
+  let stored = configuredHash();
+  if (localStorage.getItem(REMEMBER_KEY) && localStorage.getItem(REMEMBER_KEY) === stored) {
+    unlocked();
+    // password changed on GitHub since? then lock again next time
+    freshHash().then(h => { if (h && h !== stored) localStorage.removeItem(REMEMBER_KEY); });
+    return;
+  }
+  const fresh = await freshHash();
+  if (fresh !== null) stored = fresh;
   if (!stored) return new Promise(() => showSetup());               // no password set up yet: the app stays closed
-  if (localStorage.getItem(REMEMBER_KEY) === stored) { unlocked(); return Promise.resolve(); }
+  if (localStorage.getItem(REMEMBER_KEY) === stored) { unlocked(); return; }
 
   return new Promise((resolve) => {
     const el = screen(`
@@ -117,8 +140,18 @@ export function showSetup({ cancel } = {}) {
       <p class="lock-text"><b>Last step:</b> on GitHub, open <b>js/config.js</b>, tap the ✏️ pencil (Edit), and replace the line that starts with <code>passwordHash:</code> with this line:</p>
       <textarea id="setup-line" readonly rows="4"></textarea>
       <button class="btn" type="button" id="setup-copy">Copy line</button>
-      <p class="lock-text">Then tap <b>Commit changes</b>, wait 1–2 minutes and reopen the app. Then type your password to get in.</p>
-    </div>`);
+      <p class="lock-text">Then tap <b>Commit changes</b>, wait 1–2 minutes and tap the button below.</p>
+    </div>
+    ${cancel ? '' : `<button class="btn" type="button" id="setup-check" style="margin-top:12px;width:100%">I've saved it on GitHub – check again</button>
+    <p class="lock-msg" id="check-msg"></p>`}`);
+  el.querySelector('#setup-check')?.addEventListener('click', async () => {
+    const m = el.querySelector('#check-msg');
+    m.textContent = 'Checking…';
+    const h = await freshHash();
+    if (h) { m.textContent = ''; location.reload(); }
+    else m.textContent = h === null ? "Couldn't reach the website. Check your internet and try again."
+      : "GitHub isn't showing the new code yet. Make sure you tapped Commit changes, wait a minute and try again.";
+  });
   el.querySelector('#setup-cancel')?.addEventListener('click', () => { el.remove(); cancel(); });
   el.querySelector('#setup-form').addEventListener('submit', async (e) => {
     e.preventDefault();

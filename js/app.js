@@ -100,16 +100,6 @@ function initInstall() {
     deferred = null;
     $('#btn-install').classList.add('hidden');
   });
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').then((reg) => {
-      reg.addEventListener('updatefound', () => {
-        const w = reg.installing;
-        w?.addEventListener('statechange', () => {
-          if (w.state === 'installed' && navigator.serviceWorker.controller) toast('App updated – reopen to use the new version', 5000);
-        });
-      });
-    }).catch(err => console.warn('Service worker failed', err));
-  }
   // "Open with" from the computer when installed (Chrome/Edge desktop)
   if ('launchQueue' in window) {
     window.launchQueue.setConsumer(async (params) => {
@@ -120,8 +110,32 @@ function initInstall() {
   }
 }
 
+// ---------- offline support + updates ----------
+// Runs before the password screen, so updates also arrive while the app is locked.
+function registerOffline() {
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  const hadController = !!navigator.serviceWorker.controller;
+  // A new version took over: while still on the password / setup screen, switch to it at once.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && document.documentElement.classList.contains('locked') && !sessionStorage.getItem('br-reloaded')) {
+      sessionStorage.setItem('br-reloaded', '1');
+      location.reload();
+    }
+  });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    reg.update().catch(() => {});
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w?.addEventListener('statechange', () => {
+        if (w.state === 'installed' && navigator.serviceWorker.controller) toast('App updated – reopen to use the new version', 5000);
+      });
+    });
+  }).catch(err => console.warn('Service worker failed', err));
+}
+
 // ---------- start ----------
 async function main() {
+  registerOffline();
   await requireUnlock();   // password screen first; nothing else starts until it's unlocked
   hydrateIcons();
   initSheet();
