@@ -8,7 +8,7 @@
 //  Open the app and it shows you how to make this line.
 // ---------------------------------------------------------------
 window.BOOK_READER_CONFIG = {
-  passwordHash: '',
+  passwordHash:'pbkdf2-sha256$310000$y2aqf0xySDNScT9uvABjgA==$WM/NEBLx/os036EoTXsqP68isv3/q5Mni0q9ltMzCN0=',
   googleClientId: '',            // e.g. '1234567890-abc123.apps.googleusercontent.com'
   driveFolderName: 'My Book Reader',
 };
