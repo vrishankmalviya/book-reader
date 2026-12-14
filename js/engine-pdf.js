@@ -32,6 +32,7 @@ export class PdfEngine {
 
     this.scroll = document.createElement('div');
     this.scroll.className = 'pdf-scroll';
+    this.scroll.classList.toggle('hold-on', settings.holdLookup !== false);
     this.el.appendChild(this.scroll);
     for (let i = 1; i <= this.n; i++) {
       const div = document.createElement('div');
@@ -53,6 +54,7 @@ export class PdfEngine {
 
     this.scroll.addEventListener('scroll', debounce(() => this._onScroll(), 80), { passive: true });
     this.scroll.addEventListener('click', (e) => this._onClick(e));
+    this._attachPinch();
     this.hold = attachHold(document, this.scroll, {
       root: this.scroll,
       enabled: () => this.settings.holdLookup !== false,
@@ -95,12 +97,96 @@ export class PdfEngine {
     for (let i = 1; i <= this.n; i++) this._unrender(i);
     this._layout();
     this.goTo(pos);
+    this._reobserve();
   }
 
-  setZoom(z) {
-    this.zoom = Math.max(0.5, Math.min(4, z));
-    this.relayout();
+  // Pages that stay on screen don't get a new visibility event after a re-layout,
+  // so observe them afresh: that reports (and redraws) every page near the screen.
+  _reobserve() {
+    if (!this.io) return;
+    this.pages.forEach(p => { if (p) { this.io.unobserve(p.div); this.io.observe(p.div); } });
+  }
+
+  // fx, fy: point (relative to the scroll box) that should stay put; default = centre
+  setZoom(z, fx, fy) {
+    z = Math.max(0.5, Math.min(5, z));
+    const sc = this.scroll;
+    if (fx == null) { fx = sc.clientWidth / 2; fy = sc.clientHeight / 2; }
+    // remember which page and which spot on it is under the focus point
+    const x = sc.scrollLeft + fx, y = sc.scrollTop + fy;
+    let page = 1;
+    for (let i = 1; i <= this.n; i++) { if (this.pages[i].div.offsetTop <= y) page = i; else break; }
+    const d = this.pages[page].div;
+    const ry = (y - d.offsetTop) / d.offsetHeight, rx = (x - d.offsetLeft) / d.offsetWidth;
+    this.zoom = z;
+    for (let i = 1; i <= this.n; i++) this._unrender(i);
+    this._layout();
+    sc.scrollTop = d.offsetTop + ry * d.offsetHeight - fy;
+    sc.scrollLeft = d.offsetLeft + rx * d.offsetWidth - fx;
+    this._onScroll();
+    this._reobserve();
     return this.zoom;
+  }
+
+  // Two-finger pinch zooms the PDF itself (instead of the browser stretching the page,
+  // which makes it blurry). While pinching the pages are scaled as a quick preview,
+  // then they are redrawn sharp at the new size.
+  _attachPinch() {
+    const sc = this.scroll;
+    let pinch = null;
+    const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const mid = (t) => {
+      const r = sc.getBoundingClientRect();
+      return { x: (t[0].clientX + t[1].clientX) / 2 - r.left, y: (t[0].clientY + t[1].clientY) / 2 - r.top };
+    };
+    const preview = (f) => {
+      for (const c of sc.children) {
+        c.style.transformOrigin = `${pinch.m.x + sc.scrollLeft - c.offsetLeft}px ${pinch.m.y + sc.scrollTop - c.offsetTop}px`;
+        c.style.transform = f === 1 ? '' : `scale(${f})`;
+      }
+    };
+    sc.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 2) return;
+      pinch = { d0: dist(e.touches), m: mid(e.touches), f: 1 };
+    }, { passive: true });
+    sc.addEventListener('touchmove', (e) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault();
+      const z = Math.max(0.5, Math.min(5, this.zoom * dist(e.touches) / pinch.d0));
+      pinch.f = z / this.zoom;
+      preview(pinch.f);
+    }, { passive: false });
+    const finish = (e) => {
+      if (!pinch || e.touches.length >= 2) return;
+      const { f, m } = pinch;
+      preview(1);
+      pinch = null;
+      if (Math.abs(f - 1) > 0.02) {
+        const z = this.setZoom(this.zoom * f, m.x, m.y);
+        this.cb.onZoom?.(z);
+      }
+    };
+    // iPhone/iPad Safari: stop its own page zoom on the PDF (we zoom the PDF ourselves)
+    sc.addEventListener('gesturestart', (e) => e.preventDefault());
+    sc.addEventListener('touchend', finish);
+    sc.addEventListener('touchcancel', finish);
+    // trackpad pinch / Ctrl + mouse wheel on computers
+    let wheelT = null, wheelF = 1, wheelM = null;
+    sc.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const r = sc.getBoundingClientRect();
+      wheelM = { x: e.clientX - r.left, y: e.clientY - r.top };
+      wheelF = Math.max(0.5 / this.zoom, Math.min(5 / this.zoom, wheelF * Math.exp(-e.deltaY / 200)));
+      pinch = { m: wheelM }; preview(wheelF); pinch = null;
+      clearTimeout(wheelT);
+      wheelT = setTimeout(() => {
+        pinch = { m: wheelM }; preview(1); pinch = null;
+        const z = this.setZoom(this.zoom * wheelF, wheelM.x, wheelM.y);
+        wheelF = 1;
+        this.cb.onZoom?.(z);
+      }, 250);
+    }, { passive: false });
   }
 
   async _renderPage(i) {
@@ -119,7 +205,10 @@ export class PdfEngine {
       }
       if (!p.rendered) return;
       const viewport = page.getViewport({ scale: p.scale });
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Render at the screen's real sharpness (phones are 2–3.5×), but keep the canvas under
+      // ~16 megapixels, the limit phone browsers allow (above it the page would go blank).
+      const MAX_PIXELS = 16e6;
+      const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 4, Math.sqrt(MAX_PIXELS / (viewport.width * viewport.height))));
       const canvas = document.createElement('canvas');
       canvas.width = Math.floor(viewport.width * dpr);
       canvas.height = Math.floor(viewport.height * dpr);
@@ -447,6 +536,7 @@ export class PdfEngine {
   applySettings(settings) {
     const refit = settings.pdfFit !== this.settings.pdfFit;
     this.settings = settings;
+    this.scroll.classList.toggle('hold-on', settings.holdLookup !== false);
     if (refit) this.relayout();
   }
 

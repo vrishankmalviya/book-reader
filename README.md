@@ -7,14 +7,15 @@ My private EPUB & PDF reader. It runs entirely in the browser, is hosted free on
 - **Library**: add EPUB and PDF files. Covers, titles and authors are read automatically. The library has search, sorting, filters (reading / not started / finished / favourites / only in Drive), a "continue reading" card and editable book details.
 - **Reading**: page-turn or scroll mode. Tap the left or right edge, swipe, or use the arrow keys to turn pages, and tap the middle to hide the toolbars.
 - **Display**: 4 themes (light, sepia, dark, black), text size, font (including a Devanagari option), line spacing, margins and justified text.
-- **PDF**: smooth scrolling, zoom, fit to width or whole page, a night mode and selectable text.
+- **PDF**: smooth scrolling, sharp pinch-to-zoom (or the zoom buttons; Ctrl + scroll on a computer), fit to width or whole page, a night mode and selectable text.
 - **Bookmarks, highlights and notes**: highlight in 4 colours and add notes. Each book has its own list, and there's an "All notes" page that can export everything to Markdown.
 - **Read aloud**: uses your device's built-in voices, which are free and work offline. It highlights the sentence being read and turns pages automatically. You can set the speed, voice and pitch, skip forward or back by sentence, and set a sleep timer (minutes or end of chapter). Lock-screen play/pause works on supported phones.
 - **Hold for meaning**: hold your finger on a word to see its meaning on a see-through card just above it. Keep holding and slide to pick several words. The card stays open after you lift your finger.
   - **Tap any word inside a meaning** to open that word's meaning on top of it. You can keep going deeper.
   - **Tap a meaning card** to close only the meanings that were opened from it ("meaning of meaning").
   - **Tap the original word in the book** (or ×, or turn the page) to close all the cards.
-  - The highlight bar also appears, so you can highlight or add a note on the held words. On a computer, press and hold the mouse button, or select text and press the 📖 button.
+  - The highlight bar also appears, so you can highlight, add a note or **copy** the held words (the Copy button is the two-squares icon). On phones, holding a word replaces the phone's own select-and-copy, so the two don't clash. If you turn "Hold a word to see its meaning" off in Display settings, the phone's normal select-and-copy comes back.
+  - On a computer, press and hold the mouse button, or select text and press the 📖 button.
   - Meanings come from the free Free Dictionary API, with Wiktionary as a fallback (Wiktionary also covers phrases and Hindi words). They need internet the first time; every word you've looked up is saved and works offline afterwards. You can turn this off in Display settings.
 - **Search** inside the book, and a **table of contents**.
 - **Reading stats**: time read, a daily streak, the last 7 days and the books you've read most.

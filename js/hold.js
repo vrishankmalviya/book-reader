@@ -1,8 +1,13 @@
 // "Hold on a word" gesture, shared by the EPUB and PDF engines.
-// Hold ~0.45s on a word to pick it; keep holding and slide to pick several words.
+// Hold ~0.35s on a word to pick it; keep holding and slide to pick several words.
 // Works with touch and with a mouse (press and hold the button).
+//
+// Phones have their own long-press (text selection / copy menu) that fires at about 0.4–0.5s
+// and then cancels the touch. So we fire a little before it, and if the phone's long-press
+// still wins (contextmenu / touchcancel arrive first) we treat that as our hold too.
+// Copying is done from the highlight bar that appears with the meaning, so nothing is lost.
 
-const HOLD_MS = 450;
+const HOLD_MS = 350;
 const MOVE_TOL = 10;
 
 let segmenter = null;
@@ -86,23 +91,26 @@ export function pointInRange(range, x, y, pad = 4) {
  * Returns { wasHold() } – true right after a hold, so the engine can ignore the following click/swipe.
  */
 export function attachHold(doc, target, opts) {
-  let timer = null, sx = 0, sy = 0, holding = false, first = null, current = null, lastHoldEnd = 0, touchId = null;
+  let timer = null, sx = 0, sy = 0, t0 = 0, holding = false, first = null, current = null, lastHoldEnd = 0, touchId = null;
   const enabled = () => !opts.enabled || opts.enabled();
 
+  // start the hold now (called by the timer, or early when the phone's own long-press shows up)
+  const fire = () => {
+    clearTimeout(timer); timer = null;
+    const r = wordRangeAt(doc, sx, sy, opts.root);
+    if (!r) return false;
+    holding = true;
+    first = current = r;
+    try { doc.getSelection()?.removeAllRanges(); } catch {}
+    doc.body.style.userSelect = doc.body.style.webkitUserSelect = 'none';
+    try { navigator.vibrate?.(12); } catch {}
+    opts.onStart?.(r, { x: sx, y: sy });
+    return true;
+  };
   const begin = (x, y) => {
-    sx = x; sy = y;
+    sx = x; sy = y; t0 = Date.now();
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = null;
-      const r = wordRangeAt(doc, sx, sy, opts.root);
-      if (!r) return;
-      holding = true;
-      first = current = r;
-      try { doc.getSelection()?.removeAllRanges(); } catch {}
-      doc.body.style.userSelect = doc.body.style.webkitUserSelect = 'none';
-      try { navigator.vibrate?.(12); } catch {}
-      opts.onStart?.(r, { x: sx, y: sy });
-    }, HOLD_MS);
+    timer = setTimeout(fire, HOLD_MS);
   };
   const move = (x, y, e) => {
     if (timer && Math.hypot(x - sx, y - sy) > MOVE_TOL) { clearTimeout(timer); timer = null; }
@@ -135,9 +143,17 @@ export function attachHold(doc, target, opts) {
     if (t) move(t.clientX, t.clientY, e);
   }, { passive: false });
   target.addEventListener('touchend', end, { passive: false });
-  target.addEventListener('touchcancel', end, { passive: false });
-  // On phones, stop the browser's own long-press menu on text
-  target.addEventListener('contextmenu', (e) => { if (holding || Date.now() - lastHoldEnd < 800) e.preventDefault(); });
+  // The phone took over the touch (usually its own long-press). If the finger had been resting
+  // on a word long enough, show the meaning anyway instead of silently dropping the hold.
+  target.addEventListener('touchcancel', (e) => {
+    if (timer && Date.now() - t0 >= 250 && enabled()) fire();
+    end(e);
+  }, { passive: false });
+  // The phone's own long-press: use it as our hold signal and stop its menu / text selection.
+  target.addEventListener('contextmenu', (e) => {
+    if (timer && enabled()) fire();
+    if (holding || Date.now() - lastHoldEnd < 800 || (enabled() && wordRangeAt(doc, e.clientX, e.clientY, opts.root) && matchMedia('(pointer: coarse)').matches)) e.preventDefault();
+  });
 
   // don't let the browser start dragging text while we are holding
   target.addEventListener('dragstart', (e) => { if (holding || timer) e.preventDefault(); });
@@ -151,8 +167,10 @@ export function attachHold(doc, target, opts) {
   return { wasHold: () => holding || Date.now() - lastHoldEnd < 500 };
 }
 
-// CSS that turns off the browser's own long-press text selection on touch screens
-// (the hold gesture replaces it; on computers normal mouse selection still works).
+// CSS that turns off the browser's own long-press text selection on touch screens while
+// "hold for meaning" is on (the hold gesture and its highlight bar, with Copy, replace it).
+// With the setting off the phone's normal select-and-copy works again.
+// On computers normal mouse selection always works.
 export const TOUCH_NOSELECT_CSS = `@media (hover: none) and (pointer: coarse) {
-  html, body { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
+  html.hold-on, html.hold-on body { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
 }`;

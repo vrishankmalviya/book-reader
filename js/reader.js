@@ -77,6 +77,7 @@ export async function openReader(id, { downloadOnly = false } = {}) {
   const Engine = book.type === 'pdf' ? PdfEngine : EpubEngine;
   engine = new Engine($('#viewer'), book, blob, {
     onRelocate, onTap, onKey, onSelect, onLookup,
+    onZoom: (z) => updateBook(book.id, { pdfZoom: z }, { silent: true }),
     onLookupTap: () => { lastLookupTap = Date.now(); dict.closeAll(); },
     onAnnotationClick: (annId) => setTimeout(() => { if (Date.now() - lastLookupTap > 500) editAnnotation(annId); }, 350),
   });
@@ -365,7 +366,7 @@ export function displaySettingsHtml(s, type) {
     <div class="field"><span class="lbl">Layout</span><div class="seg" id="ds-flow"><button data-v="paginated">Pages</button><button data-v="scrolled">Scroll</button></div></div>
     <label class="check"><input type="checkbox" id="ds-justify" ${s.justify ? 'checked' : ''}> Justify text</label>` : `
     <div class="field"><span class="lbl">PDF page fit</span><div class="seg" id="ds-fit"><button data-v="width">Fit width</button><button data-v="page">Whole page</button></div></div>
-    <p class="hint">Use the zoom buttons at the bottom to zoom. Dark themes invert PDF colours for night reading.</p>`}
+    <p class="hint">Pinch with two fingers or use the zoom buttons at the bottom to zoom. Dark themes invert PDF colours for night reading.</p>`}
     <label class="check"><input type="checkbox" id="ds-hold" ${s.holdLookup !== false ? 'checked' : ''}> Hold a word to see its meaning</label>
     <label class="check"><input type="checkbox" id="ds-awake" ${s.keepAwake ? 'checked' : ''}> Keep screen on while reading</label>`;
 }
@@ -518,7 +519,8 @@ export function initReader({ onBack }) {
   $$('#sel-bar .swatch').forEach(b => b.addEventListener('click', () => highlight(b.dataset.color)));
   $('#s-note').onclick = () => highlight('yellow', true);
   $('#s-copy').onclick = async () => {
-    try { await navigator.clipboard.writeText(selection.text); toast('Copied'); } catch { toast('Could not copy'); }
+    if (!selection) return;
+    toast(await copyText(selection.text) ? 'Copied' : 'Could not copy');
     selection?.clear?.(); hideSelBar();
   };
   $('#s-listen').onclick = () => {
@@ -542,4 +544,19 @@ export function initReader({ onBack }) {
 
   document.addEventListener('keydown', (e) => { if (engine && !$('#reader').classList.contains('hidden') && $('#sheet').classList.contains('hidden')) onKey(e); });
   window.addEventListener('pagehide', () => savePosition());
+}
+
+// Copy to the clipboard; falls back to the older method where the clipboard API isn't allowed.
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  Object.assign(ta.style, { position: 'fixed', top: '0', left: '0', opacity: '0', userSelect: 'text', webkitUserSelect: 'text' });
+  document.body.appendChild(ta);
+  ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  ta.remove();
+  return ok;
 }

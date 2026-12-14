@@ -144,7 +144,7 @@ button.icon.big { background: var(--accent); color: #fff; }
 .swatch[data-color="pink"] { background: #ff8fc0; }
 
 /* PDF pages */
-.pdf-scroll { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; padding: 12px 0 90px; }
+.pdf-scroll { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; padding: 12px 0 90px; touch-action: pan-x pan-y; }
 .pdf-page { position: relative; margin: 0 auto 12px; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); }
 .pdf-page canvas { display: block; width: 100%; height: 100%; }
 .pdf-page .pnum { position: absolute; bottom: -2px; left: 50%; transform: translate(-50%, 100%); font-size: .7rem; color: var(--muted); }
@@ -284,5 +284,5 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 /* PDF: temporary mark on held words */
 .pdf-hl div.lk { background: #7db8ff; opacity: .45; pointer-events: none; }
 @media (hover: none) and (pointer: coarse) {
-  .textLayer, .textLayer span { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .hold-on .textLayer, .hold-on .textLayer span { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 }

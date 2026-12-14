@@ -66,6 +66,7 @@ export class EpubEngine {
     const st0 = doc.createElement('style');
     st0.textContent = TOUCH_NOSELECT_CSS;
     doc.head.appendChild(st0);
+    doc.documentElement.classList.toggle('hold-on', this.settings.holdLookup !== false);
     const info = (r, phase) => this._lookupInfo(contents, r, phase);
     const hold = attachHold(doc, doc, {
       enabled: () => this.settings.holdLookup !== false,
@@ -139,6 +140,7 @@ export class EpubEngine {
       return;
     }
     this._applyTheme();
+    for (const c of this.rendition.getContents?.() || []) c.document?.documentElement.classList.toggle('hold-on', settings.holdLookup !== false);
     // text reflows after a style change, so re-place highlight boxes
     clearTimeout(this._redrawT);
     this._redrawT = setTimeout(() => this._redrawAll(), 350);
