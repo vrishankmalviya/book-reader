@@ -1,12 +1,12 @@
 // Service worker: makes the app open instantly and work offline.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = 'book-reader-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/config.js', 'js/app.js', 'js/db.js', 'js/store.js', 'js/util.js', 'js/icons.js', 'js/ui.js', 'js/theme.js',
   'js/library.js', 'js/reader.js', 'js/panels.js', 'js/importer.js', 'js/engine-epub.js', 'js/engine-pdf.js',
-  'js/tts.js', 'js/drive.js', 'js/sync.js', 'js/hold.js', 'js/dictionary.js', 'js/dict-ui.js',
+  'js/tts.js', 'js/server-books.js', 'js/drive.js', 'js/sync.js', 'js/hold.js', 'js/dictionary.js', 'js/dict-ui.js',
   'vendor/epub.min.js', 'vendor/jszip.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-512-maskable.png',
 ];
@@ -23,6 +23,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // Google APIs go straight to the network
+  // books/ folder: always fetch fresh (the app keeps downloaded books in its own storage)
+  if (url.pathname.includes('/books/')) return;
   // App files: serve from cache, refresh the cache in the background.
   e.respondWith(caches.open(CACHE).then(async (cache) => {
     const cached = await cache.match(e.request, { ignoreSearch: true });

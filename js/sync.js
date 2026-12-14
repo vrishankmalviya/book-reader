@@ -53,7 +53,8 @@ export async function syncNow({ interactive = false, onProgress } = {}) {
     const settings = await getSettings();
     const books = await listBooks({ includeDeleted: true });
     let i = 0;
-    const toUpload = books.filter(b => !b.deleted && b.hasLocal && (!b.driveId || !files.some(f => f.id === b.driveId)));
+    // books from the website's books/ folder are not copied to Drive (every device gets them from the website)
+    const toUpload = books.filter(b => !b.deleted && b.hasLocal && !b.serverPath && (!b.driveId || !files.some(f => f.id === b.driveId)));
     for (const b of books) {
       if (b.deleted && b.removeFromCloud && b.driveId) {
         await drive.remove(b.driveId);

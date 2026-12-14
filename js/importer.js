@@ -51,15 +51,17 @@ async function pdfInfo(buffer, fileName) {
 }
 
 // Returns { book, isNew }.
-export async function importFile(file, { driveId = null } = {}) {
+// id: use this id instead of one made from the file's contents (books from the website).
+export async function importFile(file, { driveId = null, id: forcedId = null } = {}) {
   const type = detectType(file.name, file.type);
   if (!type) throw new Error(`${file.name}: only EPUB and PDF files are supported`);
   const buffer = await file.arrayBuffer();
-  const id = (await sha256Hex(buffer)).slice(0, 24);
+  const id = forcedId || (await sha256Hex(buffer)).slice(0, 24);
   const existing = await getBook(id);
   const blob = new Blob([buffer], { type: type === 'epub' ? 'application/epub+zip' : 'application/pdf' });
 
-  if (existing && !existing.deleted) {
+  // a website book that was only a placeholder: read its real title, author and cover now
+  if (existing && !existing.deleted && !(existing.serverPath && !existing.cover && !existing.hasLocal)) {
     if (!existing.hasLocal) {
       await putFile(id, blob);
       existing.hasLocal = true;
@@ -77,7 +79,8 @@ export async function importFile(file, { driveId = null } = {}) {
     id, type,
     fileName: file.name,
     size: file.size,
-    title: info.title,
+    // keep a title given in books.json (website books) instead of the one read from the file
+    title: existing?.serverPath && existing.title && existing.title !== baseTitle(file.name) ? existing.title : info.title,
     author: info.author,
     cover: info.cover,
     pages: info.pages || null,

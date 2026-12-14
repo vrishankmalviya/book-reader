@@ -10,7 +10,7 @@ let query = '';
 
 function coverHtml(b) {
   const img = b.cover ? `<img src="${b.cover}" alt="" loading="lazy">` : `<div class="fallback">${esc(b.title)}<small>${esc(b.author || '')}</small></div>`;
-  const cloud = !b.hasLocal ? `<span class="cloudmark" title="In Google Drive – tap to download">${icon('cloudDown')}</span>`
+  const cloud = !b.hasLocal ? `<span class="cloudmark" title="${b.serverPath ? 'On the website' : 'In Google Drive'} – tap to download">${icon('cloudDown')}</span>`
     : b.driveId ? `<span class="cloudmark" title="Backed up to Google Drive">${icon('cloudOk')}</span>` : '';
   return `<div class="cover">${img}<span class="type">${b.type.toUpperCase()}</span>${cloud}</div>`;
 }
@@ -108,7 +108,8 @@ async function bookMenu(id, { openBook }) {
   const b = await getBook(id);
   if (!b) return;
   const notes = await listAnnotations(id);
-  const where = b.hasLocal && b.driveId ? 'On this device + Google Drive' : b.hasLocal ? 'Only on this device' : 'Only in Google Drive';
+  const where = b.serverPath ? (b.hasLocal ? 'From the website · downloaded on this device' : 'On the website · not downloaded yet')
+    : b.hasLocal && b.driveId ? 'On this device + Google Drive' : b.hasLocal ? 'Only on this device' : 'Only in Google Drive';
   const html = `
     <div style="display:flex;gap:14px;align-items:flex-start">
       <div style="width:90px;flex:none">${coverHtml(b)}</div>
@@ -135,11 +136,11 @@ async function bookMenu(id, { openBook }) {
     <div class="btn-row"><button class="btn" data-a="save">${icon('edit')} Save details</button></div>
     <hr>
     <div class="btn-row">
-      ${b.hasLocal && b.driveId ? `<button class="btn" data-a="offload">Remove download (keep in Drive)</button>` : ''}
-      ${!b.hasLocal && b.driveId ? `<button class="btn" data-a="download">${icon('download')} Download to this device</button>` : ''}
+      ${b.hasLocal && (b.driveId || b.serverPath) ? `<button class="btn" data-a="offload">Remove download (keep ${b.serverPath ? 'on the website' : 'in Drive'})</button>` : ''}
+      ${!b.hasLocal && (b.driveId || b.serverPath) ? `<button class="btn" data-a="download">${icon('download')} Download to this device</button>` : ''}
       <button class="btn danger" data-a="delete">${icon('trash')} ${b.driveId ? 'Delete everywhere' : 'Delete book'}</button>
     </div>
-    <p class="hint">Deleting also removes this book's highlights and progress${b.driveId ? ' and its copy in your Google Drive' : ''}.</p>`;
+    <p class="hint">Deleting also removes this book's highlights and progress${b.driveId ? ' and its copy in your Google Drive' : ''}.${b.serverPath ? ' It only hides the book in the app: the file stays in the books folder on GitHub.' : ''}</p>`;
   const body = openSheet('Book details', html);
   body.addEventListener('click', async (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
@@ -152,7 +153,7 @@ async function bookMenu(id, { openBook }) {
       await updateBook(id, { title: $('#ed-title').value.trim() || b.title, author: $('#ed-author').value.trim() });
       toast('Saved'); closeSheet();
     }
-    if (a === 'offload') { await removeLocalCopy(id); toast('Removed from this device. It stays in Google Drive.'); closeSheet(); }
+    if (a === 'offload') { await removeLocalCopy(id); toast(`Removed from this device. It stays ${b.serverPath ? 'on the website' : 'in Google Drive'}.`); closeSheet(); }
     if (a === 'delete') {
       if (!confirm(`Delete "${b.title}"${b.driveId ? ' from this device and Google Drive' : ''}?`)) return;
       await deleteBook(id, { keepCloud: false });

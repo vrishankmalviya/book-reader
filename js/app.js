@@ -11,6 +11,7 @@ import { showSettings, showStats, showAllNotes, showDrive, runSync } from './pan
 import { drive } from './drive.js';
 import { startAutoSync, syncState, uploadIfConnected } from './sync.js';
 import { applyAppTheme } from './theme.js';
+import { checkServerBooks } from './server-books.js';
 
 // ---------- routing: #/ = library, #/read/<id> = reader ----------
 async function route() {
@@ -150,6 +151,10 @@ async function main() {
   startAutoSync();
   if (!location.hash) history.replaceState(null, '', '#/');
   await route();
+  // books placed in the website's books/ folder
+  checkServerBooks({ force: true });
+  window.addEventListener('online', () => checkServerBooks());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkServerBooks(); });
 }
 
 main().catch((e) => { console.error(e); toast('Something went wrong: ' + e.message, 6000); });

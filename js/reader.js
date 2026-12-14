@@ -8,6 +8,7 @@ import { openSheet, closeSheet, closeSheetThen, bindSeg, busy } from './ui.js';
 import { speaker } from './tts.js';
 import { drive } from './drive.js';
 import { importFile } from './importer.js';
+import { downloadServerBook } from './server-books.js';
 import { applyAppTheme } from './theme.js';
 import * as dict from './dict-ui.js';
 
@@ -38,6 +39,24 @@ const savePosition = debounce(async () => {
 export async function openReader(id, { downloadOnly = false } = {}) {
   let rec = await getBook(id);
   if (!rec) { toast('Book not found'); location.hash = '#/'; return false; }
+
+  if (!rec.hasLocal && rec.serverPath && (!rec.driveId || !drive.hasValidToken)) {
+    // a book from the website's books/ folder
+    try {
+      busy('Downloading book…');
+      const blob = await downloadServerBook(rec, p => busy(`Downloading book… ${Math.round(p * 100)}%`));
+      busy('Preparing book…');
+      await importFile(new File([blob], rec.fileName, { type: rec.type === 'pdf' ? 'application/pdf' : 'application/epub+zip' }), { id: rec.id });
+      rec = await getBook(id);
+    } catch (e) {
+      busy(false);
+      toast(navigator.onLine ? (e.message || 'Download failed') : 'You are offline. Open this book once while online to keep it on this device.', 4000);
+      location.hash = '#/';
+      return false;
+    }
+    busy(false);
+    if (downloadOnly) { toast('Downloaded'); location.hash = '#/'; return false; }
+  }
 
   if (!rec.hasLocal) {
     if (!rec.driveId) { toast('This book is not on this device yet. Sync with Google Drive first.'); location.hash = '#/'; return false; }

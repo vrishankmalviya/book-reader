@@ -22,8 +22,9 @@ My private EPUB & PDF reader. It runs entirely in the browser, is hosted free on
 - **Google Drive sync**: books are uploaded to a "My Book Reader" folder in your Drive. Progress, bookmarks, highlights and settings sync between your phone, laptop and other devices.
 - **Installable app (PWA)**: works offline, has its own icon on the home screen, and once installed on a desktop it can open EPUB/PDF files with "Open with".
 - **Backup**: export or restore your notes and progress as a JSON file.
+- **Books from the website**: put EPUB/PDF files in the repo's `books/` folder and they show up in the library on every device automatically (see `books/README.md`). Note that the repo is public, so anyone with the link can download what's in that folder.
 
-Your books are **never stored in the GitHub repo**. They live in your browser's storage on each device and in your own Google Drive.
+Books you add in the app are **never stored in the GitHub repo**. They live in your browser's storage on each device and in your own Google Drive.
 
 ---
 
@@ -119,5 +120,7 @@ js/store.js, db.js     on-device database (IndexedDB)
 js/panels.js           settings, stats, all notes
 js/config.js           ← your Google Client ID goes here
 vendor/                epub.js 0.3.93, JSZip 3.10.1, pdf.js 3.11.174 (open-source libraries)
+js/server-books.js     books from the website's books/ folder
+books/                 put EPUB/PDF files here to have them on every device
 sw.js                  offline support
 ```
