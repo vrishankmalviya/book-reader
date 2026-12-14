@@ -12,6 +12,7 @@ import { drive } from './drive.js';
 import { startAutoSync, syncState, uploadIfConnected } from './sync.js';
 import { applyAppTheme } from './theme.js';
 import { checkServerBooks } from './server-books.js';
+import { requireUnlock } from './lock.js';
 
 // ---------- routing: #/ = library, #/read/<id> = reader ----------
 async function route() {
@@ -121,6 +122,7 @@ function initInstall() {
 
 // ---------- start ----------
 async function main() {
+  await requireUnlock();   // password screen first; nothing else starts until it's unlocked
   hydrateIcons();
   initSheet();
   const s = await getSettings();

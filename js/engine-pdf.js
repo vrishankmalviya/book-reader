@@ -1,7 +1,7 @@
 // PDF engine built on pdf.js: continuous vertical scrolling, lazy page rendering,
 // selectable text, highlights, search, outline and read-aloud.
 import { splitSentences, debounce } from './util.js';
-import { attachHold, pointInRange } from './hold.js';
+import { pointInRange, wholeWordsText } from './words.js';
 
 const HL_COLORS = { yellow: '#ffd84d', green: '#7fd98a', blue: '#7db8ff', pink: '#ff8fc0' };
 const pdfjs = window.pdfjsLib;
@@ -32,7 +32,6 @@ export class PdfEngine {
 
     this.scroll = document.createElement('div');
     this.scroll.className = 'pdf-scroll';
-    this.scroll.classList.toggle('hold-on', settings.holdLookup !== false);
     this.el.appendChild(this.scroll);
     for (let i = 1; i <= this.n; i++) {
       const div = document.createElement('div');
@@ -55,13 +54,6 @@ export class PdfEngine {
     this.scroll.addEventListener('scroll', debounce(() => this._onScroll(), 80), { passive: true });
     this.scroll.addEventListener('click', (e) => this._onClick(e));
     this._attachPinch();
-    this.hold = attachHold(document, this.scroll, {
-      root: this.scroll,
-      enabled: () => this.settings.holdLookup !== false,
-      onStart: (r) => this._lookupSet(r) && this.cb.onLookup?.(this._lookupInfo(r, 'start')),
-      onExtend: (r) => this._lookupSet(r) && this.cb.onLookup?.(this._lookupInfo(r, 'extend')),
-      onEnd: (r) => this._lookup && this.cb.onLookup?.(this._lookupInfo(r, 'end')),
-    });
     this._selHandler = debounce(() => this._onSelection(), 350);
     document.addEventListener('selectionchange', this._selHandler);
     this._resize = debounce(() => this.relayout(), 200);
@@ -298,7 +290,6 @@ export class PdfEngine {
   }
 
   _onClick(e) {
-    if (this.hold?.wasHold()) return;
     if (this._lookup && pointInRange(this._lookup.range, e.clientX, e.clientY)) { this.cb.onLookupTap?.(); return; }
     if (e.target.closest('.pdf-hl div')) return;
     if (document.getSelection().toString()) return;
@@ -408,8 +399,8 @@ export class PdfEngine {
       .filter(r => r.width > 1 && r.height > 1 && r.top >= pr.top - 2 && r.bottom <= pr.bottom + 2)
       .map(r => [(r.left - pr.left) / pr.width, (r.top - pr.top) / pr.height, r.width / pr.width, r.height / pr.height].map(v => +v.toFixed(4)));
     if (!rects.length) return;
-    const br = range.getBoundingClientRect();
-    this.cb.onSelect?.({ text, rect: { left: br.left, right: br.right, top: br.top, bottom: br.bottom }, anchor: { page, rects }, label: `Page ${page}`, clear: () => sel.removeAllRanges() });
+    const br = range.getClientRects()[0] || range.getBoundingClientRect();
+    this.cb.onSelect?.({ text, lookupText: wholeWordsText(range) || text, rect: { left: br.left, right: br.right, top: br.top, bottom: br.bottom }, anchor: { page, rects }, label: `Page ${page}`, clear: () => sel.removeAllRanges() });
   }
 
   renderAnnotations(list) {
@@ -536,7 +527,6 @@ export class PdfEngine {
   applySettings(settings) {
     const refit = settings.pdfFit !== this.settings.pdfFit;
     this.settings = settings;
-    this.scroll.classList.toggle('hold-on', settings.holdLookup !== false);
     if (refit) this.relayout();
   }
 

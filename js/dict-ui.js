@@ -1,11 +1,12 @@
 // Meaning layers: see-through cards that float just above the word.
 //
 // Rules:
-//  • Layer 1 appears above the word you held. It stays after you lift your finger.
+//  • Select text in the book and tap "Meaning": layer 1 appears above it.
+//    Several words: the meaning of the whole phrase (idioms etc.), otherwise each word's meaning in order.
 //  • Tap any word inside a meaning → that word's meaning opens as a new layer above it.
 //  • Tap anywhere else on a meaning → only the layers opened from it ("meaning of meaning") close.
 //  • Tap the highlighted word inside a meaning again → same: closes the layers above it.
-//  • Tap the original word in the book (or ×, or turn the page) → all layers close.
+//  • Tap the page (or ×, or turn the page) → all layers close.
 import { esc } from './util.js';
 import { icon } from './icons.js';
 import { lookup, cleanTerm } from './dictionary.js';
@@ -42,6 +43,16 @@ function render(result, term) {
   const nWords = term.split(/\s+/).filter(Boolean).length;
   if (result.offline) return head(term) + `<div class="dl-body dl-msg">You're offline. Meanings need internet the first time (words you looked up before work offline).${nWords > 1 ? `<p>${words(term)}</p>` : ''}</div>`;
   if (result.error) return head(term) + `<div class="dl-body dl-msg">Couldn't reach the dictionary. Try again in a moment.</div>`;
+  if (result.phrase) {
+    const short = (r) => {
+      const m = r?.meanings?.[0];
+      if (m) return `${m.pos ? `<i class="dl-wpos">${esc(m.pos)}</i> ` : ''}${words(m.defs[0]?.d || '')}`;
+      return `<span class="dl-none">${r?.offline ? 'offline' : r?.error ? "couldn't load" : 'no meaning found'}</span>`;
+    };
+    return head(term) + `<div class="dl-body"><div class="dl-hint">No dictionary entry for the whole phrase, so here is each word's meaning. Tap any word for more.</div>
+      <ul class="dl-wbw">${result.words.map(x => `<li><span class="dw dl-word">${esc(x.word)}</span> ${short(x.result)}</li>`).join('')}</ul>
+      ${result.more ? `<div class="dl-hint">…and ${result.more} more word${result.more === 1 ? '' : 's'}. Select fewer words to see them.</div>` : ''}</div>`;
+  }
   if (result.notFound) {
     return head(term) + `<div class="dl-body dl-msg">${nWords > 1
       ? `No meaning found for the whole phrase. Tap a word to see its meaning:<p class="dl-words">${words(term)}</p>`

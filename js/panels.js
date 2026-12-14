@@ -7,6 +7,7 @@ import { drive } from './drive.js';
 import { syncNow, getSyncStatus } from './sync.js';
 import { displaySettingsHtml, bindDisplaySettings, notesMarkdown } from './reader.js';
 import { applyAppTheme } from './theme.js';
+import { lockNow, showSetup } from './lock.js';
 
 // ------------------------------------------------------------ Google Drive
 export async function showDrive() {
@@ -90,10 +91,19 @@ export async function showSettings() {
         <input type="file" id="st-file" accept="application/json,.json" hidden>
       </div></div>
     <hr>
+    <div class="sheet-section"><h3>Password</h3>
+      <p class="hint">The app asks for your password when it opens (unless you chose "Keep me signed in" on this device).</p>
+      <div class="btn-row">
+        <button class="btn" id="st-lock">🔒 Lock now</button>
+        <button class="btn" id="st-pass">🔑 Change password</button>
+      </div></div>
+    <hr>
     <div class="sheet-section"><h3>Storage</h3><p class="hint">${storage}<br>${persisted ? 'Storage is protected from automatic clean-up.' : 'Tip: install the app (browser menu → Install / Add to Home screen) so the browser keeps your books safely.'}</p></div>
     <p class="hint" style="margin-top:24px">Book Reader · everything stays on your device and your own Google Drive.</p>`);
   bindDisplaySettings(body, (ns) => applyAppTheme(ns.theme));
   $('#st-drive').onclick = showDrive;
+  $('#st-lock').onclick = lockNow;
+  $('#st-pass').onclick = () => closeSheetThen(() => showSetup({ cancel: () => {} }));
   $('#st-export').onclick = async () => download(`book-reader-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await exportSnapshot()));
   $('#st-import').onclick = () => $('#st-file').click();
   $('#st-file').onchange = async (e) => {

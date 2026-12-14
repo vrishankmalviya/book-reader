@@ -95,7 +95,7 @@ export async function openReader(id, { downloadOnly = false } = {}) {
 
   const Engine = book.type === 'pdf' ? PdfEngine : EpubEngine;
   engine = new Engine($('#viewer'), book, blob, {
-    onRelocate, onTap, onKey, onSelect, onLookup,
+    onRelocate, onTap, onKey, onSelect,
     onZoom: (z) => updateBook(book.id, { pdfZoom: z }, { silent: true }),
     onLookupTap: () => { lastLookupTap = Date.now(); dict.closeAll(); },
     onAnnotationClick: (annId) => setTimeout(() => { if (Date.now() - lastLookupTap > 500) editAnnotation(annId); }, 350),
@@ -154,6 +154,8 @@ function onRelocate(info) {
 }
 
 function onTap(zone) {
+  // a tap on the page first closes meaning cards / the highlight bar
+  if (dict.isOpen()) { dict.closeAll(); hideSelBar(); return; }
   if (!$('#sel-bar').classList.contains('hidden')) { hideSelBar(); return; }
   if (zone === 'left') engine.prev();
   else if (zone === 'right') engine.next();
@@ -175,17 +177,7 @@ function onSelect(sel) {
   $('#sel-bar').classList.remove('hidden');
   $('#reader').classList.remove('immersive');
 }
-// Hold on a word (or slide over several words) → meaning layer + highlight bar
-let extendTimer = null;
-function onLookup(info) {
-  selection = { text: info.text, anchor: info.anchor, label: info.label, clear: info.clear, rect: info.rect };
-  $('#sel-bar').classList.remove('hidden');
-  clearTimeout(extendTimer);
-  if (info.phase === 'start') dict.openLayer(info.text, info.rect, 0);
-  else if (info.phase === 'extend') extendTimer = setTimeout(() => dict.updateFirst(info.text, info.rect), 300);
-  else dict.updateFirst(info.text, info.rect);
-}
-dict.onClosed(() => { engine?.clearLookup?.(); hideSelBar(); });
+dict.onClosed(() => engine?.clearLookup?.());
 
 function hideSelBar() {
   $('#sel-bar').classList.add('hidden');
@@ -386,7 +378,6 @@ export function displaySettingsHtml(s, type) {
     <label class="check"><input type="checkbox" id="ds-justify" ${s.justify ? 'checked' : ''}> Justify text</label>` : `
     <div class="field"><span class="lbl">PDF page fit</span><div class="seg" id="ds-fit"><button data-v="width">Fit width</button><button data-v="page">Whole page</button></div></div>
     <p class="hint">Pinch with two fingers or use the zoom buttons at the bottom to zoom. Dark themes invert PDF colours for night reading.</p>`}
-    <label class="check"><input type="checkbox" id="ds-hold" ${s.holdLookup !== false ? 'checked' : ''}> Hold a word to see its meaning</label>
     <label class="check"><input type="checkbox" id="ds-awake" ${s.keepAwake ? 'checked' : ''}> Keep screen on while reading</label>`;
 }
 
@@ -416,7 +407,6 @@ export function bindDisplaySettings(body, onChange) {
   });
   body.querySelector('#ds-font')?.addEventListener('change', (e) => set({ fontFamily: e.target.value }));
   body.querySelector('#ds-justify')?.addEventListener('change', (e) => set({ justify: e.target.checked }));
-  body.querySelector('#ds-hold')?.addEventListener('change', (e) => set({ holdLookup: e.target.checked }));
   body.querySelector('#ds-awake')?.addEventListener('change', (e) => set({ keepAwake: e.target.checked }));
 }
 
@@ -548,10 +538,11 @@ export function initReader({ onBack }) {
     startTts(sel.anchor.cfi || { page: sel.anchor.page, text: sel.text });
   };
   $('#s-close').onclick = () => { selection?.clear?.(); hideSelBar(); dict.closeAll(); };
+  // Dictionary: meaning of the selected word(s). Partly selected words count as whole words.
   $('#s-define').onclick = () => {
     if (!selection) return;
     const r = selection.rect || { left: innerWidth / 2 - 50, right: innerWidth / 2 + 50, top: innerHeight / 2, bottom: innerHeight / 2 + 20 };
-    dict.openLayer(selection.text, r, 0);
+    dict.openLayer(selection.lookupText || selection.text, r, 0);
   };
 
   const slider = $('#r-progress');

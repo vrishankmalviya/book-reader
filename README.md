@@ -10,13 +10,13 @@ My private EPUB & PDF reader. It runs entirely in the browser, is hosted free on
 - **PDF**: smooth scrolling, sharp pinch-to-zoom (or the zoom buttons; Ctrl + scroll on a computer), fit to width or whole page, a night mode and selectable text.
 - **Bookmarks, highlights and notes**: highlight in 4 colours and add notes. Each book has its own list, and there's an "All notes" page that can export everything to Markdown.
 - **Read aloud**: uses your device's built-in voices, which are free and work offline. It highlights the sentence being read and turns pages automatically. You can set the speed, voice and pitch, skip forward or back by sentence, and set a sleep timer (minutes or end of chapter). Lock-screen play/pause works on supported phones.
-- **Hold for meaning**: hold your finger on a word to see its meaning on a see-through card just above it. Keep holding and slide to pick several words. The card stays open after you lift your finger.
+- **Meaning (dictionary)**: select any text the normal way (press on a word and drag the handles to pick as many words as you like). A bar appears with **Meaning**, the highlight colours, note, copy and read-aloud.
+  - Tap **Meaning** to see the meaning on a card just above the text. Words that are only partly selected count as whole words.
+  - Several words: the app first looks up the whole phrase (idioms such as "break the ice"). If there's no entry for it, the card lists each word's meaning in order.
   - **Tap any word inside a meaning** to open that word's meaning on top of it. You can keep going deeper.
   - **Tap a meaning card** to close only the meanings that were opened from it ("meaning of meaning").
-  - **Tap the original word in the book** (or ×, or turn the page) to close all the cards.
-  - The highlight bar also appears, so you can highlight, add a note or **copy** the held words (the Copy button is the two-squares icon). On phones, holding a word replaces the phone's own select-and-copy, so the two don't clash. If you turn "Hold a word to see its meaning" off in Display settings, the phone's normal select-and-copy comes back.
-  - On a computer, press and hold the mouse button, or select text and press the 📖 button.
-  - Meanings come from the free Free Dictionary API, with Wiktionary as a fallback (Wiktionary also covers phrases and Hindi words). They need internet the first time; every word you've looked up is saved and works offline afterwards. You can turn this off in Display settings.
+  - **Tap the page** (or ×, or turn the page) to close all the cards.
+  - Meanings come from the free Free Dictionary API, with Wiktionary as a fallback (Wiktionary also covers phrases and Hindi words). They need internet the first time; every word you've looked up is saved and works offline afterwards.
 - **Search** inside the book, and a **table of contents**.
 - **Reading stats**: time read, a daily streak, the last 7 days and the books you've read most.
 - **Google Drive sync**: books are uploaded to a "My Book Reader" folder in your Drive. Progress, bookmarks, highlights and settings sync between your phone, laptop and other devices.
@@ -48,6 +48,23 @@ Books you add in the app are **never stored in the GitHub repo**. They live in y
 **Install it on your phone:** open that link in Chrome and choose **⋮ → Add to Home screen / Install app**. On an iPhone, open it in Safari and choose **Share → Add to Home Screen**.
 
 At this point the app already works fully on each device. The next step adds Google Drive sync.
+
+---
+
+## 1b. Set your password (one time)
+
+The app is locked until you set a password, so nobody else can use it.
+
+1. Open your app link. It shows **Set up your password**.
+2. Type a password (at least 10 characters, one you don't use anywhere else) twice and tap **Create code**.
+3. The app shows a line that starts with `passwordHash:`. Tap **Copy line**.
+4. On GitHub, open `js/config.js`, tap the ✏️ pencil, replace the line `passwordHash: '',` with the copied line, and tap **Commit changes**.
+5. Wait 1–2 minutes and reopen the app. Type your password. Leave **Keep me signed in on this device** ticked so you don't have to type it every time.
+
+The line in `config.js` is **not** your password. It's a one-way scrambled code that can check a password but can't be turned back into it, so it's safe to have on GitHub.
+To change the password: **Settings → Password → Change password** (then do step 4 again). **Settings → Password → Lock now** locks this device.
+
+Be aware: this is a lock for a free public website. It keeps other people out of the app, but the app's code is public, so it's not a bank vault. Files in the `books/` folder can still be downloaded by anyone who knows their exact web address.
 
 ---
 

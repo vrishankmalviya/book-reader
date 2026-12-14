@@ -2,7 +2,7 @@
 // (shared with the PDF engine): open, next, prev, goTo, getToc, search, annotations, read-aloud.
 import { db } from './db.js';
 import { splitSentences } from './util.js';
-import { attachHold, pointInRange, TOUCH_NOSELECT_CSS } from './hold.js';
+import { pointInRange, wholeWordsText } from './words.js';
 
 const HL_COLORS = { yellow: '#ffd84d', green: '#7fd98a', blue: '#7db8ff', pink: '#ff8fc0' };
 const THEMES = {
@@ -63,21 +63,10 @@ export class EpubEngine {
   _hookContents(contents) {
     const doc = contents.document;
     const frame = contents.window.frameElement;
-    const st0 = doc.createElement('style');
-    st0.textContent = TOUCH_NOSELECT_CSS;
-    doc.head.appendChild(st0);
-    doc.documentElement.classList.toggle('hold-on', this.settings.holdLookup !== false);
-    const info = (r, phase) => this._lookupInfo(contents, r, phase);
-    const hold = attachHold(doc, doc, {
-      enabled: () => this.settings.holdLookup !== false,
-      onStart: (r) => { this._lookupSet(contents, r); this.cb.onLookup?.(info(r, 'start')); },
-      onExtend: (r) => { this._lookupSet(contents, r); this.cb.onLookup?.(info(r, 'extend')); },
-      onEnd: (r) => this.cb.onLookup?.(info(r, 'end')),
-    });
     let sx = 0, sy = 0, st = 0;
     doc.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
     doc.addEventListener('touchend', (e) => {
-      if (this.settings.flow === 'scrolled' || hold.wasHold()) return;
+      if (this.settings.flow === 'scrolled') return;
       const t = e.changedTouches[0];
       const dx = t.clientX - sx, dy = t.clientY - sy;
       if (Date.now() - st < 600 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
@@ -85,7 +74,6 @@ export class EpubEngine {
       }
     }, { passive: true });
     doc.addEventListener('click', (e) => {
-      if (hold.wasHold()) return;
       if (this._lookup?.contents === contents && pointInRange(this._lookup.range, e.clientX, e.clientY)) {
         this.cb.onLookupTap?.();
         return;
@@ -140,7 +128,6 @@ export class EpubEngine {
       return;
     }
     this._applyTheme();
-    for (const c of this.rendition.getContents?.() || []) c.document?.documentElement.classList.toggle('hold-on', settings.holdLookup !== false);
     // text reflows after a style change, so re-place highlight boxes
     clearTimeout(this._redrawT);
     this._redrawT = setTimeout(() => this._redrawAll(), 350);
@@ -275,10 +262,14 @@ export class EpubEngine {
     const selText = contents.window.getSelection()?.toString().trim();
     Promise.resolve(selText || this.book.getRange(cfiRange).then(r => r?.toString().trim())).then(text => {
       if (!text) return;
-      let rect = null;
-      try { rect = this._viewRect(contents, contents.window.getSelection().getRangeAt(0).getBoundingClientRect()); } catch {}
+      let rect = null, lookupText = text;
+      try {
+        const range = contents.window.getSelection().getRangeAt(0);
+        rect = this._viewRect(contents, range.getClientRects()[0] || range.getBoundingClientRect());
+        lookupText = wholeWordsText(range) || text;
+      } catch {}
       this.cb.onSelect?.({
-        text, rect,
+        text, rect, lookupText,
         anchor: { cfi: cfiRange },
         label: this.chapterLabel(this.location?.start?.href),
         clear: () => contents.window.getSelection().removeAllRanges(),

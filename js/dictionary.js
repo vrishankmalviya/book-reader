@@ -59,8 +59,22 @@ async function fromWiktionary(term) {
   return null;
 }
 
-// Returns {term, phonetic, audio, meanings:[{pos, defs:[{d, ex}], syn}], source} or {notFound:true}
+const MAX_WORDS = 12;
+
+// Returns {term, phonetic, audio, meanings:[{pos, defs:[{d, ex}], syn}], source} or {notFound:true},
+// or for several words with no entry as a phrase: {phrase:true, term, words:[{word, result}], more}
 export async function lookup(raw) {
+  const term = cleanTerm(raw);
+  const result = await lookupOne(term);
+  const words = term.split(' ').filter(Boolean);
+  if (words.length < 2 || !result.notFound) return result;
+  // No entry for the whole phrase: give the meaning of each word, in reading order.
+  const list = words.slice(0, MAX_WORDS);
+  const results = await Promise.all(list.map(w => lookupOne(w)));
+  return { phrase: true, term, words: list.map((word, i) => ({ word: cleanTerm(word), result: results[i] })), more: words.length - list.length };
+}
+
+async function lookupOne(raw) {
   const term = cleanTerm(raw);
   if (!term) return { notFound: true, term: raw };
   const key = 'dict:' + term.toLowerCase();

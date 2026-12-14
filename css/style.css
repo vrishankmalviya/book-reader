@@ -283,6 +283,36 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 @keyframes dl-dot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
 /* PDF: temporary mark on held words */
 .pdf-hl div.lk { background: #7db8ff; opacity: .45; pointer-events: none; }
-@media (hover: none) and (pointer: coarse) {
-  .hold-on .textLayer, .hold-on .textLayer span { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+
+/* "Meaning" button in the highlight bar */
+#sel-bar .pill { display: inline-flex; align-items: center; gap: 5px; background: var(--accent); color: #fff; border: 0; border-radius: 999px; padding: 7px 11px 7px 9px; font: inherit; font-size: .85rem; font-weight: 600; white-space: nowrap; margin-right: 2px; }
+#sel-bar .pill svg { width: 18px; height: 18px; }
+@media (max-width: 420px) {
+  #sel-bar { gap: 1px; padding: 4px 6px; }
+  #sel-bar .swatch { width: 24px; height: 24px; margin: 0 2px; }
+  #sel-bar button.icon { width: 36px; height: 36px; }
 }
+
+/* phrase: each word's meaning */
+.dl-wbw { list-style: none; margin: 4px 0 0; padding: 0; }
+.dl-wbw li { padding: 6px 0; border-top: 1px solid var(--line); line-height: 1.4; }
+.dl-wbw li:first-child { border-top: 0; }
+.dl-word { font-weight: 700; }
+.dl-wpos { color: var(--accent); font-size: .85em; }
+.dl-none, .dl-hint { color: var(--muted); font-size: .85em; }
+.dl-hint { margin-bottom: 4px; }
+
+/* password lock */
+html.locked body > *:not(#lock) { display: none !important; }
+#lock { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; background: #3b2f63; overflow: auto; }
+.lock-card { width: 100%; max-width: 380px; background: var(--surface, #fff); color: var(--text, #1d1b22); border-radius: 18px; padding: 26px 22px; box-shadow: 0 20px 60px rgba(0,0,0,.35); text-align: center; }
+.lock-card h1 { font-size: 1.3rem; margin: 6px 0 16px; }
+.lock-icon { font-size: 2.2rem; }
+.lock-card form { display: flex; flex-direction: column; gap: 10px; }
+.lock-card input[type=password], .lock-card textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 12px; border: 1px solid var(--line, #ddd); border-radius: 10px; background: var(--bg, #f7f6f3); color: inherit; }
+.lock-card textarea { font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all; margin: 8px 0; }
+.lock-check { display: flex; gap: 8px; align-items: center; justify-content: center; font-size: .9rem; color: var(--muted, #666); }
+.lock-msg { min-height: 1.2em; margin: 0; color: #d33; font-size: .9rem; }
+.lock-text { text-align: left; font-size: .92rem; line-height: 1.45; }
+.lock-text code { background: var(--accent-soft, #eee); padding: 1px 4px; border-radius: 4px; }

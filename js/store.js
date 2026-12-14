@@ -19,7 +19,6 @@ export const DEFAULT_SETTINGS = {
   librarySort: 'recent',     // recent | title | author | added | progress
   pdfFit: 'width',           // width | page
   keepAwake: false,
-  holdLookup: true,          // hold a word to see its meaning
   autoUpload: true,          // upload new books to Google Drive automatically
   updatedAt: 0,
 };
