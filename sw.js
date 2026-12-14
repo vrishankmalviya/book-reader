@@ -1,6 +1,6 @@
 // Service worker: makes the app open instantly and work offline.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'book-reader-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
